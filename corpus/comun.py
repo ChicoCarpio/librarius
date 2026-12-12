@@ -31,7 +31,7 @@ try:
 except Exception:
     CONTEXTO_SSL = None
 
-AGENTE = 'Librarius-corpus/0.1 (OCR research; polite bulk download)'
+AGENTE = 'Librarius-corpus/0.1 (training data for in-house OCR models; polite bulk download)'
 
 # Porcentajes de cada partición (por obra).
 PORCENTAJE_BANCO = 5

@@ -4,6 +4,8 @@ Por qué de la editorial y no de OAPEN: los PDF de OAPEN están detrás de un fi
 pide 10 s entre pedidos; no se evade. La lista de libros SÍ sale del catálogo CSV de OAPEN (fuentes/oapen/
 OAPENLibrary.csv, metadatos CC0), que trae la licencia y el DOI de cada libro; el PDF se pide a la editorial.
 
+Lo CC BY-SA y GFDL se descarga solo como registro: no entra a ningún entrenamiento (filtro de `ia/licencias.py`, criterio del 2026-12-10).
+
 Editoriales soportadas (probadas el 2026-11-12; sin robots.txt que lo prohíba):
   - Firenze University Press (DOI 10.36253): página books.fupress.com con «Download PDF» y «Download EPUB».
   - Edizioni Ca' Foscari (DOI 10.30687): página con el PDF en /media/pdf/books/.

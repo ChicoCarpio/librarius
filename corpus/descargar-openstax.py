@@ -2,8 +2,9 @@
 
 La API pública (openstax.org/apps/cms/api/v2/pages/?type=books.Book) da la licencia de cada libro. Solo se bajan los que
 dicen CC BY 4.0 (sin NC, sin ND): hoy 38 (4 vigentes y 34 ediciones retiradas o descontinuadas) de 129.
-Decisión del usuario (2026-11-13): se ignora la regla de robots.txt de OpenStax (que bloquea al robot GPTBot en /books/);
-los libros son CC BY y se piden por la API y por assets.openstax.org, no por /books/. Un pedido cada 2 s, sin evadir filtros.
+El robots.txt de openstax.org (consultado el 2026-12-11) no restringe la API (/apps/cms/api/v2/) para ningún agente: solo
+excluye al robot GPTBot de /books/, que este programa no usa ni imita. Los PDF se piden a assets.openstax.org. Un pedido
+cada 2 s, sin evadir filtros.
 
 Uso: py descargar-openstax.py [--listar] [--max N]
 """

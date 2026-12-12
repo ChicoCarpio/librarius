@@ -1,6 +1,8 @@
 """Wikisource y Wikipedia para el corpus de Librarius (etapa 1), desde los volcados en texto plano que publica la
 propia Wikimedia en Hugging Face (wikimedia/wikisource 20231201, wikimedia/wikipedia 20231101; CC BY-SA 3.0 + GFDL).
 
+Lo CC BY-SA y GFDL se descarga solo como registro: no entra a ningún entrenamiento (filtro de `ia/licencias.py`, criterio del 2026-12-10).
+
 Uso:
   py descargar-wikimedia.py wikisource --idiomas es,it,pt
   py descargar-wikimedia.py wikipedia --idiomas es,it,pt --articulos 30000
