@@ -33,7 +33,7 @@ Tasa de error por carácter (cuanto menor, mejor) del OCR del sitio, en páginas
 Atribución de GT4HistOCR: Springmann, Reul, Dipper y Baiter (2018), «Ground Truth for training OCR engines on historical documents in German Fraktur and Early Modern Latin», *Journal for Language Technology and Computational Linguistics* 33(1), 97-114. Datos: [Zenodo 1344132](https://zenodo.org/records/1344132), licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Licencia
-[Licencia de Código Fuente y Modelos de Mini Cookies 1.2](LICENSE.md). El código se puede leer y estudiar; **los modelos solo se pueden usar dentro de las herramientas de minicookies.net**. Para pedir un permiso: [minicookies.net/contacto](https://www.minicookies.net/contacto).
+[Licencia de Código Fuente y Modelos de Mini Cookies 1.3](LICENSE.md). El código se puede leer y estudiar; **los modelos solo se pueden usar dentro de las herramientas de minicookies.net**. Para pedir un permiso: [minicookies.net/contacto](https://www.minicookies.net/contacto).
 
 La licencia es la misma del sitio; sus menciones a `vendor/` y `creditos.html` se refieren al repositorio [MiniCookies-Home](https://github.com/ChicoCarpio/MiniCookies-Home) y a los [créditos del sitio](https://www.minicookies.net/creditos). Este repositorio no incluye código de terceros: las librerías que usa (PyTorch, ONNX y otras) se instalan aparte, cada una con su licencia.
 
@@ -50,6 +50,6 @@ Este repositorio no acepta contribuciones: los *pull requests* se cierran sin re
 - The versions published so far also used CC BY-SA or GFDL text and PDFs (Wikipedia, Wikisource and others), listed in the [site credits](https://www.minicookies.net/en/creditos). The next versions are trained without that material: the filter in `ia/licencias.py` leaves it out.
 - CRNN (CNN + bidirectional LSTM + CTC) trained from scratch, about 1.1 M parameters; trained on rendered lines from public-domain or openly licensed text and real lines from digital PDFs.
 - Character error rate on real scanned Wikisource pages: 5.76 % (V4 with Versus Phone V3, 40 pages); E V2 5.05 %, O V2 4.33 %, C V2 8.32 %.
-- License: [Mini Cookies Source Code and Models License 1.2](LICENSE.md) (source-available).
+- License: [Mini Cookies Source Code and Models License 1.3](LICENSE.md) (source-available).
 - The license is the same as the site's; its references to `vendor/` and `creditos.html` point to the [MiniCookies-Home](https://github.com/ChicoCarpio/MiniCookies-Home) repository and the [site credits](https://www.minicookies.net/en/creditos). This repository includes no third-party code: the libraries it uses (PyTorch, ONNX and others) are installed separately, each under its own license.
 - This repository does not accept contributions: pull requests are closed without review. To report a bug or ask for a permission: [minicookies.net/contacto](https://www.minicookies.net/en/contacto).
