@@ -5,23 +5,23 @@
 ## Versiones en el sitio
 | Versión | Idiomas |
 |---|---|
-| **Librarius Phone V4** | Español, inglés, portugués, francés, alemán e italiano, con signos de formularios y monedas (₡, casillas, viñetas, fracciones…) |
-| **Librarius Phone E V2** | Neerlandés, sueco, danés, noruego, finés, polaco, checo, eslovaco, húngaro, rumano, turco, catalán, croata, esloveno, lituano, letón y estonio |
+| **Librarius Phone V5** | Español, inglés, portugués, francés, alemán e italiano, con signos de formularios y monedas (₡, casillas, viñetas, fracciones…) |
+| **Librarius Phone E V3** | Neerlandés, sueco, danés, noruego, finés, polaco, checo, eslovaco, húngaro, rumano, turco, catalán, croata, esloveno, lituano, letón y estonio |
 | **Librarius Phone C V2** | Ruso (también anterior a 1918), ucraniano, bielorruso, búlgaro, serbio y macedonio |
-| **Librarius Phone O V2** | Chino simplificado, japonés y coreano |
+| **Librarius Phone O V3** | Chino simplificado, japonés y coreano |
 
 Los archivos de los modelos no están en este repositorio por ahora; se usan desde las herramientas del sitio.
 
 ## Cómo es
 - **Arquitectura:** red CRNN entrenada desde cero, sin pesos de terceros: una CNN, capas LSTM bidireccionales y pérdida CTC. La versión Phone tiene unos 1,1 millones de parámetros y lee líneas de 24 píxeles de alto (32 en la versión oriental).
 - **Datos:** líneas dibujadas al vuelo con texto de obras de dominio público o con licencia abierta y tipografías de Google Fonts (OFL y Apache), con defectos simulados (desenfoque, ruido, JPEG, papel de color, letra clara sobre fondo oscuro, texto sobre fotos), más líneas reales recortadas de PDF digitales con su texto exacto y líneas de letra gótica de **GT4HistOCR** (CC BY 4.0). Las obras se eligen con un filtro de licencias (`ia/licencias.py`) y se parten por obra entre entrenamiento, validación y prueba.
-- Las versiones publicadas hasta hoy usaron además texto y PDF con licencia CC BY-SA o GFDL (Wikipedia, Wikisource y otros), que figuran en los [créditos del sitio](https://www.minicookies.net/creditos). Las próximas versiones se entrenan sin ese material: el filtro de `ia/licencias.py` lo deja fuera.
+- Phone V5, Phone E V3 y Phone O V3 se entrenan sin texto ni PDF con licencia CC BY-SA o GFDL: el filtro de `ia/licencias.py` los deja fuera. Phone C V2 todavía arrastra material con esas licencias (Wikipedia y Wikisource), que figura en los [créditos del sitio](https://www.minicookies.net/creditos); se reemplaza cuando una versión sin él la iguale.
 - Los libros, las líneas y las tipografías no se publican en este repositorio.
 
 ## Resultados
 Tasa de error por carácter (cuanto menor, mejor) del OCR del sitio, en páginas escaneadas reales de Wikisource:
-- **Librarius Phone V4 con Versus Phone V3** (40 páginas): 5,76 % en las páginas originales (la versión anterior, 5,99 %); texto impreso sobre una foto, de 25,48 % a 15,65 %; una columna de letra clara sobre fondo oscuro, de 10,69 % a 6,37 %.
-- **Por familia:** Phone E V2, 5,05 % en 402 páginas; Phone O V2, 4,33 % en 42; Phone C V2, 8,32 % en 111.
+- **Librarius Phone V5 con Versus Phone V3** (300 páginas en idiomas latinos): 4,23 % (la versión anterior, Phone V4: 4,22 %: empate en texto); mejora en condiciones difíciles: texto sobre una foto, de 13,87 % a 13,07 %, y texto dentro de una caja, de 3,01 % a 2,57 %.
+- **Por familia (con Versus Phone V3):** Phone E V3, 5,07 % en 402 páginas; Phone O V3, 4,18 % en 42; Phone C V2, 8,32 % en 111.
 
 ## Qué hay aquí
 - `ia/modelo.py` (la red), `ia/alfabeto.py` (los signos de cada familia), `ia/entrenar.py` (el entrenamiento) y `ia/generador/` (las líneas sintéticas, los pozos de texto y el índice de tipografías).
@@ -46,10 +46,10 @@ Este repositorio no acepta contribuciones: los *pull requests* se cierran sin re
 ## English
 **Librarius** reads the text lines of a page: it is the reader of Mini Cookies' text recognition (OCR), together with **Versus** (finds the lines) and **Dispositor** (page structure). It runs fully inside the browser.
 
-- Versions on the site: Librarius Phone V4 (Spanish, English, Portuguese, French, German, Italian), Phone E V2 (17 more Latin-script languages), Phone C V2 (Cyrillic) and Phone O V2 (Simplified Chinese, Japanese, Korean). The model files are not in this repository for now.
-- The versions published so far also used CC BY-SA or GFDL text and PDFs (Wikipedia, Wikisource and others), listed in the [site credits](https://www.minicookies.net/en/creditos). The next versions are trained without that material: the filter in `ia/licencias.py` leaves it out.
+- Versions on the site: Librarius Phone V5 (Spanish, English, Portuguese, French, German, Italian), Phone E V3 (17 more Latin-script languages), Phone C V2 (Cyrillic) and Phone O V3 (Simplified Chinese, Japanese, Korean). The model files are not in this repository for now.
+- Phone V5, Phone E V3 and Phone O V3 are trained without CC BY-SA or GFDL text and PDFs: the filter in `ia/licencias.py` leaves them out. Phone C V2 still carries material under those licenses (Wikipedia and Wikisource), listed in the [site credits](https://www.minicookies.net/en/creditos); it is replaced once a version without it matches it.
 - CRNN (CNN + bidirectional LSTM + CTC) trained from scratch, about 1.1 M parameters; trained on rendered lines from public-domain or openly licensed text and real lines from digital PDFs.
-- Character error rate on real scanned Wikisource pages: 5.76 % (V4 with Versus Phone V3, 40 pages); E V2 5.05 %, O V2 4.33 %, C V2 8.32 %.
+- Character error rate (with Versus Phone V3): V5 4.23 % on 300 Latin-script pages (previous version, V4: 4.22 %); E V3 5.07 % on 402 pages; O V3 4.18 % on 42; C V2 8.32 % on 111.
 - License: [Mini Cookies Source Code and Models License 1.3](LICENSE.md) (source-available).
 - The license is the same as the site's; its references to `vendor/` and `creditos.html` point to the [MiniCookies-Home](https://github.com/ChicoCarpio/MiniCookies-Home) repository and the [site credits](https://www.minicookies.net/en/creditos). This repository includes no third-party code: the libraries it uses (PyTorch, ONNX and others) are installed separately, each under its own license.
 - This repository does not accept contributions: pull requests are closed without review. To report a bug or ask for a permission: [minicookies.net/contacto](https://www.minicookies.net/en/contacto).
