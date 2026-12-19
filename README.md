@@ -10,7 +10,15 @@
 | **Librarius Phone C V2** | Ruso (también anterior a 1918), ucraniano, bielorruso, búlgaro, serbio y macedonio |
 | **Librarius Phone O V3** | Chino simplificado, japonés y coreano |
 
-Los archivos de los modelos no están en este repositorio por ahora; se usan desde las herramientas del sitio.
+Archivos de los modelos publicados (cada uno lleva los datos de autor y la licencia dentro, en `metadata_props`; solo se pueden usar dentro de las herramientas de minicookies.net):
+
+| Versión | Archivo | SHA-256 |
+|---|---|---|
+| Librarius Phone V5 | [`modelo/librarius-phone-v5-int8.onnx`](modelo/librarius-phone-v5-int8.onnx) (2,7 MB) | `63e4000964b9e839bd24d7e365c9b5caa8a22741618cd2e7f17ac16e8abb3994` |
+| Librarius Phone E V3 | [`modelo/librarius-phone-e-v3-int8.onnx`](modelo/librarius-phone-e-v3-int8.onnx) (2,7 MB) | `9cdc8803bbb4b2a2ce1ade788915b338e14723f245f68f3e2c54a8cec5ea1186` |
+| Librarius Phone O V3 | [`modelo/librarius-phone-o-v3-int8.onnx`](modelo/librarius-phone-o-v3-int8.onnx) (5,0 MB) | `e5631985eaf664927cd25ce2475edfa5d6221bf6c3b582477d73578c46ddc355` |
+
+Phone C V2 no está en el repositorio: se usa desde las herramientas del sitio.
 
 ## Cómo es
 - **Arquitectura:** red CRNN entrenada desde cero, sin pesos de terceros: una CNN, capas LSTM bidireccionales y pérdida CTC. La versión Phone tiene unos 1,1 millones de parámetros y lee líneas de 24 píxeles de alto (32 en la versión oriental).
@@ -46,7 +54,7 @@ Este repositorio no acepta contribuciones: los *pull requests* se cierran sin re
 ## English
 **Librarius** reads the text lines of a page: it is the reader of Mini Cookies' text recognition (OCR), together with **Versus** (finds the lines) and **Dispositor** (page structure). It runs fully inside the browser.
 
-- Versions on the site: Librarius Phone V5 (Spanish, English, Portuguese, French, German, Italian), Phone E V3 (17 more Latin-script languages), Phone C V2 (Cyrillic) and Phone O V3 (Simplified Chinese, Japanese, Korean). The model files are not in this repository for now.
+- Versions on the site: Librarius Phone V5 (Spanish, English, Portuguese, French, German, Italian), Phone E V3 (17 more Latin-script languages), Phone C V2 (Cyrillic) and Phone O V3 (Simplified Chinese, Japanese, Korean). The files of Phone V5, Phone E V3 and Phone O V3 are in `modelo/` (name, size and SHA-256 in the Spanish section above); Phone C V2 is not in the repository.
 - Phone V5, Phone E V3 and Phone O V3 are trained without CC BY-SA or GFDL text and PDFs: the filter in `ia/licencias.py` leaves them out. Phone C V2 still carries material under those licenses (Wikipedia and Wikisource), listed in the [site credits](https://www.minicookies.net/en/creditos); it is replaced once a version without it matches it.
 - CRNN (CNN + bidirectional LSTM + CTC) trained from scratch, about 1.1 M parameters; trained on rendered lines from public-domain or openly licensed text and real lines from digital PDFs.
 - Character error rate (with Versus Phone V3): V5 4.23 % on 300 Latin-script pages (previous version, V4: 4.22 %); E V3 5.07 % on 402 pages; O V3 4.18 % on 42; C V2 8.32 % on 111.
