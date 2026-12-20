@@ -14,9 +14,9 @@ Archivos de los modelos publicados (cada uno lleva los datos de autor y la licen
 
 | Versión | Archivo | SHA-256 |
 |---|---|---|
-| Librarius Phone V5 | [`modelo/librarius-phone-v5-int8.onnx`](modelo/librarius-phone-v5-int8.onnx) (2,7 MB) | `689a134f4da5af267484ca1a9c42c34a414d1f953389ad5a8a7b657d40b38092` |
-| Librarius Phone E V3 | [`modelo/librarius-phone-e-v3-int8.onnx`](modelo/librarius-phone-e-v3-int8.onnx) (2,7 MB) | `2c8963ce7af41c26c63596d3e830c5533ea3eaed9c66f7e93c6cdcaee62779b8` |
-| Librarius Phone O V3 | [`modelo/librarius-phone-o-v3-int8.onnx`](modelo/librarius-phone-o-v3-int8.onnx) (5,0 MB) | `9c027d121d51349e62538bf3539a56022e0f9339ce43df747353e36b78c74ce7` |
+| Librarius Phone V5 | [`modelo/librarius-phone-v5-int8.onnx`](modelo/librarius-phone-v5-int8.onnx) (2,7 MB) | `503e33e04ff38656615674cafcd241fb656a6e45f86a93dd154a107da6ba422c` |
+| Librarius Phone E V3 | [`modelo/librarius-phone-e-v3-int8.onnx`](modelo/librarius-phone-e-v3-int8.onnx) (2,7 MB) | `d1b1a8ae8841ef2c9e9c29faaf13cedcd460648f67029d851ff121552711fe93` |
+| Librarius Phone O V3 | [`modelo/librarius-phone-o-v3-int8.onnx`](modelo/librarius-phone-o-v3-int8.onnx) (5,0 MB) | `303c25300c80e2ca49891fd52b9f2b3e842d13b66fa4f4f0fd7daff7109bb986` |
 
 Phone C V2 no está en el repositorio: se usa desde las herramientas del sitio.
 

@@ -7,7 +7,7 @@ import datetime
 
 AUTOR = 'Daniels Torres Solano (Mini Cookies)'
 COPYRIGHT = '© 2026 Daniels Torres Solano (Mini Cookies). Todos los derechos reservados. All rights reserved.'
-LICENCIA = ('Licencia de Código Fuente y Modelos de Mini Cookies: https://www.minicookies.net/terminos#modelos-ia. Este modelo solo se puede usar '
+LICENCIA = ('Licencia de Código Fuente y Modelos de Mini Cookies, versión 1.3: https://www.minicookies.net/terminos#modelos-ia. Este modelo solo se puede usar '
             'dentro de las herramientas de minicookies.net.')
 SITIO = 'https://www.minicookies.net'
 REPOSITORIO = 'https://github.com/ChicoCarpio/MiniCookies-Home'
