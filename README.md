@@ -14,16 +14,16 @@ Archivos de los modelos publicados (cada uno lleva los datos de autor y la licen
 
 | Versión | Archivo | SHA-256 |
 |---|---|---|
-| Librarius Phone V5 | [`modelo/librarius-phone-v5-int8.onnx`](modelo/librarius-phone-v5-int8.onnx) (2,7 MB) | `63e4000964b9e839bd24d7e365c9b5caa8a22741618cd2e7f17ac16e8abb3994` |
-| Librarius Phone E V3 | [`modelo/librarius-phone-e-v3-int8.onnx`](modelo/librarius-phone-e-v3-int8.onnx) (2,7 MB) | `9cdc8803bbb4b2a2ce1ade788915b338e14723f245f68f3e2c54a8cec5ea1186` |
-| Librarius Phone O V3 | [`modelo/librarius-phone-o-v3-int8.onnx`](modelo/librarius-phone-o-v3-int8.onnx) (5,0 MB) | `e5631985eaf664927cd25ce2475edfa5d6221bf6c3b582477d73578c46ddc355` |
+| Librarius Phone V5 | [`modelo/librarius-phone-v5-int8.onnx`](modelo/librarius-phone-v5-int8.onnx) (2,7 MB) | `689a134f4da5af267484ca1a9c42c34a414d1f953389ad5a8a7b657d40b38092` |
+| Librarius Phone E V3 | [`modelo/librarius-phone-e-v3-int8.onnx`](modelo/librarius-phone-e-v3-int8.onnx) (2,7 MB) | `2c8963ce7af41c26c63596d3e830c5533ea3eaed9c66f7e93c6cdcaee62779b8` |
+| Librarius Phone O V3 | [`modelo/librarius-phone-o-v3-int8.onnx`](modelo/librarius-phone-o-v3-int8.onnx) (5,0 MB) | `9c027d121d51349e62538bf3539a56022e0f9339ce43df747353e36b78c74ce7` |
 
 Phone C V2 no está en el repositorio: se usa desde las herramientas del sitio.
 
 ## Cómo es
 - **Arquitectura:** red CRNN entrenada desde cero, sin pesos de terceros: una CNN, capas LSTM bidireccionales y pérdida CTC. La versión Phone tiene unos 1,1 millones de parámetros y lee líneas de 24 píxeles de alto (32 en la versión oriental).
 - **Datos:** líneas dibujadas al vuelo con texto de obras de dominio público o con licencia abierta y tipografías de Google Fonts (OFL y Apache), con defectos simulados (desenfoque, ruido, JPEG, papel de color, letra clara sobre fondo oscuro, texto sobre fotos), más líneas reales recortadas de PDF digitales con su texto exacto y líneas de letra gótica de **GT4HistOCR** (CC BY 4.0). Las obras se eligen con un filtro de licencias (`ia/licencias.py`) y se parten por obra entre entrenamiento, validación y prueba.
-- Phone V5, Phone E V3 y Phone O V3 se entrenan sin texto ni PDF con licencia CC BY-SA o GFDL: el filtro de `ia/licencias.py` los deja fuera. Phone C V2 todavía arrastra material con esas licencias (Wikipedia y Wikisource), que figura en los [créditos del sitio](https://www.minicookies.net/creditos); se reemplaza cuando una versión sin él la iguale.
+- Los textos, los PDF, las fotos y las tipografías de cada versión, con sus licencias y enlaces, están en los [créditos del sitio](https://www.minicookies.net/creditos).
 - Los libros, las líneas y las tipografías no se publican en este repositorio.
 
 ## Resultados
@@ -38,7 +38,7 @@ Tasa de error por carácter (cuanto menor, mejor) del OCR del sitio, en páginas
 - `ia/metadatos_modelo.py`: versión reducida del módulo que guarda los datos del autor dentro de cada modelo.
 - Las rutas de los datos se leen de variables de entorno (`LIBRARIUS_DATOS` y otras). Los nombres E, EE, EC y EO del código son los de los entrenamientos internos; las versiones publicadas llevan nombre con V.
 
-Atribución de GT4HistOCR: Springmann, Reul, Dipper y Baiter (2018), «Ground Truth for training OCR engines on historical documents in German Fraktur and Early Modern Latin», *Journal for Language Technology and Computational Linguistics* 33(1), 97-114. Datos: [Zenodo 1344132](https://zenodo.org/records/1344132), licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Atribución de GT4HistOCR: Springmann, Reul, Dipper y Baiter (2018), «Ground Truth for training OCR engines on historical documents in German Fraktur and Early Modern Latin», *Journal for Language Technology and Computational Linguistics* 33(1), 97-114. Datos generados en los proyectos Deutsches Textarchiv, Early Modern Latin, KALLIMACHOS, Reference Corpus Early New High German y RIDGES: [Zenodo 1344132](https://zenodo.org/records/1344132), licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Licencia
 [Licencia de Código Fuente y Modelos de Mini Cookies 1.3](LICENSE.md). El código se puede leer y estudiar; **los modelos solo se pueden usar dentro de las herramientas de minicookies.net**. Para pedir un permiso: [minicookies.net/contacto](https://www.minicookies.net/contacto).
@@ -55,7 +55,7 @@ Este repositorio no acepta contribuciones: los *pull requests* se cierran sin re
 **Librarius** reads the text lines of a page: it is the reader of Mini Cookies' text recognition (OCR), together with **Versus** (finds the lines) and **Dispositor** (page structure). It runs fully inside the browser.
 
 - Versions on the site: Librarius Phone V5 (Spanish, English, Portuguese, French, German, Italian), Phone E V3 (17 more Latin-script languages), Phone C V2 (Cyrillic) and Phone O V3 (Simplified Chinese, Japanese, Korean). The files of Phone V5, Phone E V3 and Phone O V3 are in `modelo/` (name, size and SHA-256 in the Spanish section above); Phone C V2 is not in the repository.
-- Phone V5, Phone E V3 and Phone O V3 are trained without CC BY-SA or GFDL text and PDFs: the filter in `ia/licencias.py` leaves them out. Phone C V2 still carries material under those licenses (Wikipedia and Wikisource), listed in the [site credits](https://www.minicookies.net/en/creditos); it is replaced once a version without it matches it.
+- The texts, PDFs, photos and typefaces of each version, with their licenses and links, are listed in the [site credits](https://www.minicookies.net/en/creditos).
 - CRNN (CNN + bidirectional LSTM + CTC) trained from scratch, about 1.1 M parameters; trained on rendered lines from public-domain or openly licensed text and real lines from digital PDFs.
 - Character error rate (with Versus Phone V3): V5 4.23 % on 300 Latin-script pages (previous version, V4: 4.22 %); E V3 5.07 % on 402 pages; O V3 4.18 % on 42; C V2 8.32 % on 111.
 - License: [Mini Cookies Source Code and Models License 1.3](LICENSE.md) (source-available).
