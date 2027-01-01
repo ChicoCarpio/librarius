@@ -9,6 +9,7 @@ Los recortes se guardan sin degradar; el entrenamiento les aplica los defectos d
 Incremental: un libro ya procesado se salta (sirve para sumar los de HAL cuando terminen de bajar). --rehacer borra y empieza de cero.
 Uso: py preparar-lineas-pdf.py [--paginas 5] [--max-por-libro 80] [--procesos 14] [--rehacer]
 """
+import os
 import argparse
 import json
 import multiprocessing as mp
@@ -27,10 +28,10 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent / 'corpus'))
 import alfabeto  # noqa: E402
 from comun import idioma_real  # noqa: E402
-from pdf_lineas import DPI, LIGADURAS, MARGEN, lineas_de_pagina  # noqa: E402
+from pdf_lineas import DPI, LIGADURAS, MARGEN, es_escaneada, lineas_de_pagina  # noqa: E402
 from licencias import aceptable  # noqa: E402
 
-DESTINO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos'))
+DESTINO = Path(os.environ.get('LIBRARIUS_DATOS', 'datos'))
 MANIFIESTOS = ('manifiesto-editoriales.jsonl', 'manifiesto-ariadna.jsonl', 'manifiesto-openstax.jsonl', 'manifiesto-hal.jsonl')
 IDIOMAS = ('es', 'en', 'fr', 'de', 'it', 'pt')
 ALTO_MAX = 64
@@ -54,7 +55,9 @@ def libro_a_lineas(argumentos):
             if hechas >= paginas or len(salida) >= max_por_libro:
                 break
             pagina = pdf[k]
-            lineas = lineas_de_pagina(pagina, escala)
+            if alfabeto.CON_SIMBOLOS_V6 and es_escaneada(pagina):      # el texto es de otro OCR, con errores
+                continue
+            lineas = lineas_de_pagina(pagina, escala, volados=alfabeto.CON_SIMBOLOS_V6)
             idioma = idioma_real(' '.join(t for t, _ in lineas))
             if idioma not in IDIOMAS or len(lineas) < 12:
                 continue
@@ -101,11 +104,13 @@ def main():
     p.add_argument('--procesos', type=int, default=14)
     p.add_argument('--semilla', type=int, default=20261113)
     p.add_argument('--rehacer', action='store_true')
+    p.add_argument('--salida', default='lineas-pdf', help='carpeta de salida dentro del destino (lineas-pdf-t1: con superíndices y subíndices en la etiqueta)')
+    p.add_argument('--orden', type=Path, default=None, help='JSON {particion: [id de libro…]}: escribe los libros en ese orden y sale idéntico byte a byte (extra/orden-lineas-pdf.py lo saca de una carpeta)')
     a = p.parse_args()
     if __name__ != '__main__':
         return
     for particion, lista in libros(a.destino).items():
-        carpeta = a.destino / 'lineas-pdf' / particion
+        carpeta = a.destino / a.salida / particion
         carpeta.mkdir(parents=True, exist_ok=True)
         archivo_procesados = carpeta / 'procesados.json'
         if a.rehacer:
@@ -114,11 +119,14 @@ def main():
         procesados = set(json.loads(archivo_procesados.read_text(encoding='utf-8'))) if archivo_procesados.exists() else set()
         indice_viejo = np.load(carpeta / 'indice.npy') if (carpeta / 'indice.npy').exists() else np.zeros((0, 5), np.int64)
         pendientes = [(ruta, id_, a.paginas, a.max_por_libro, a.semilla) for ruta, id_ in lista if id_ not in procesados]
+        if a.orden:
+            lugar = {id_: k for k, id_ in enumerate(json.loads(a.orden.read_text(encoding='utf-8'))[particion])}
+            pendientes.sort(key=lambda x: lugar.get(x[1], len(lugar)))
         print(f'{particion}: {len(lista)} libros, {len(pendientes)} por procesar', flush=True)
         nuevos, motivos, t0 = [], Counter(), time.time()
         offset = (carpeta / 'imagenes.bin').stat().st_size if (carpeta / 'imagenes.bin').exists() else 0
         with open(carpeta / 'imagenes.bin', 'ab') as binario, open(carpeta / 'textos.txt', 'a', encoding='utf-8', newline='\n') as textos, mp.Pool(a.procesos) as pool:
-            for hecho, (id_, lineas, motivo) in enumerate(pool.imap_unordered(libro_a_lineas, pendientes, chunksize=1), 1):
+            for hecho, (id_, lineas, motivo) in enumerate(pool.imap(libro_a_lineas, pendientes, chunksize=1), 1):
                 for datos, alto, ancho, texto, idioma in lineas:
                     binario.write(datos)
                     textos.write(texto + '\n')

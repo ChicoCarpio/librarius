@@ -1,12 +1,12 @@
-"""Líneas de texto para EO1 (chino, japonés, coreano) a partir de los textos de Wikipedia ya descargados. Escribe, como preparar-lineas.py,
+"""Líneas de texto para los idiomas orientales (chino, japonés, coreano) a partir de los textos ya descargados (MOT y Aozora Bunko). Escribe, como preparar-lineas.py,
   <destino>\\lineas\\<particion>\\<idioma>.txt   (una línea por renglón)
-y luego hay que correr  py generador/pozos.py compilar  con LIBRARIUS_ALFABETO=eo1.
+y luego hay que correr  py generador/pozos.py compilar  con LIBRARIUS_ALFABETO=eo7.
 
 Diferencia con preparar-lineas.py: chino y japonés no llevan espacios, así que no sirve textwrap; el párrafo se parte en tramos de 6 a 40 caracteres,
-preferiblemente después de un signo de puntuación o de un espacio. Se descartan los tramos con algún signo fuera del alfabeto de EO1 (con el chino
+preferiblemente después de un signo de puntuación o de un espacio. Se descartan los tramos con algún signo fuera del alfabeto (con el chino
 tradicional esto lo saca solo: el alfabeto trae solo caracteres simplificados de GB 2312) y los que casi no tienen letras.
 
-Uso (desde ia/):  LIBRARIUS_ALFABETO=eo1 py extra/preparar-lineas-eo.py [--tope-entrenamiento 600000] [--tope-validacion 20000]
+Uso (desde ia/):  LIBRARIUS_ALFABETO=eo7 py extra/preparar-lineas-eo.py [--tope-entrenamiento 600000] [--tope-validacion 20000]
 """
 import argparse
 import json
@@ -48,11 +48,11 @@ def main():
     p.add_argument('--tope-validacion', type=int, default=20_000)
     p.add_argument('--semilla', type=int, default=20261114)
     a = p.parse_args()
-    if alfabeto.MODO != 'eo1':
-        sys.exit('hay que correr con LIBRARIUS_ALFABETO=eo1')
+    if alfabeto.FAMILIA != 'eo1':
+        sys.exit('hay que correr con LIBRARIUS_ALFABETO=eo7')
     azar = random.Random(a.semilla)
     registros = []
-    for manifiesto in sorted(a.destino.glob('manifiesto*.jsonl')):       # desde 2026-12-10: todas las fuentes con licencia aceptable (no Wikipedia): MOT, Aozora...
+    for manifiesto in sorted(a.destino.glob('manifiesto*.jsonl')):       # las fuentes que acepta licencias.py: MOT, Aozora Bunko
         with open(manifiesto, encoding='utf-8') as f:
             for linea in f:
                 r = json.loads(linea)

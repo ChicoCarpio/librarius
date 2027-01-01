@@ -8,6 +8,7 @@ La inclinación residual es chica (±3°): enderezar la página y las líneas es
   Generador(pozo).lote(n, rng, largo=(20, 60), degradar=True) -> (lista de arreglos uint8 de 32×W, lista de textos, idiomas)
 """
 import json
+import io
 import os
 import sys
 from pathlib import Path
@@ -19,10 +20,16 @@ from PIL import Image, ImageDraw, ImageFont
 cv2.setNumThreads(1)      # cada proceso del entrenamiento usa 1 hilo de OpenCV: con 16 procesos y los hilos por defecto se estorban (en la RTX 3500 PC: 1225 contra 2696 líneas/s)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import alfabeto  # noqa: E402
+if alfabeto.CON_SIMBOLOS_V6:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import simbolos  # noqa: E402
+# arreglos de líneas cuya imagen no decía lo de la etiqueta. Solo para el entrenamiento de los lectores con
+# símbolos: el banco de símbolos y las recetas de los alfabetos anteriores dibujan exactamente lo mismo que antes. Prueba: probar-etiquetas.py
+CORREGIDO = alfabeto.CON_SIMBOLOS_V6 and not simbolos.BANCO
 
 ALTO = int(os.environ.get('LIBRARIUS_ALTO', 32))              # 32 (E1 a E3) o 24 (Librarius Phone, E4)
 ANCHO_MAX = max(1500, int(40 * ALTO)) if alfabeto.FAMILIA == 'eo1' else 1500      # EO1: cada carácter mide casi tanto como el alto de la línea
-RAIZ_TIP = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos') + '/tipografias')
+RAIZ_TIP = Path(os.environ.get('LIBRARIUS_DATOS', 'datos') + '/tipografias')
 PESOS_CATEGORIA = {'SERIF': 0.42, 'SANS_SERIF': 0.40, 'MONOSPACE': 0.08, 'DISPLAY': 0.06}  # sin HANDWRITING (etapa aparte)
 PESOS_IDIOMA = {'es': 0.22, 'it': 0.18, 'pt': 0.14, 'en': 0.16, 'fr': 0.15, 'de': 0.15}
 if alfabeto.MODO == 'dee':      # DEE1/DEE2 (descartados): los 6 viejos conservan casi la mitad (que no empeoren), los latinos nuevos 0,30 y los cirílicos 0,25
@@ -30,9 +37,9 @@ if alfabeto.MODO == 'dee':      # DEE1/DEE2 (descartados): los 6 viejos conserva
     _latinos = list(alfabeto.IDIOMAS_LATINOS_EE1)
     _cirilicos = {'ru': 0.10, 'uk': 0.05, 'bg': 0.04, 'sr': 0.03, 'be': 0.015, 'mk': 0.015}
     PESOS_IDIOMA = {**_viejos, **{i: 0.30 / len(_latinos) for i in _latinos}, **_cirilicos}
-elif alfabeto.FAMILIA == 'eo1':     # EO1 (2026-11-14): chino, japonés y coreano
+elif alfabeto.FAMILIA == 'eo1':     # EO1: chino, japonés y coreano
     PESOS_IDIOMA = {'zh': 0.42, 'ja': 0.34, 'ko': 0.24}
-elif alfabeto.FAMILIA == 'ec1':     # EC1 (2026-11-14): solo cirílicos; en, de y fr con poco peso para las palabras en latino dentro de un texto cirílico
+elif alfabeto.FAMILIA == 'ec1':     # EC1: solo cirílicos; en, de y fr con poco peso para las palabras en latino dentro de un texto cirílico
     PESOS_IDIOMA = {'ru': 0.34, 'uk': 0.17, 'bg': 0.13, 'sr': 0.13, 'be': 0.07, 'mk': 0.06, 'en': 0.04, 'de': 0.03, 'fr': 0.03}
 elif alfabeto.FAMILIA == 'ee1':     # EE1 nuevo: solo europeos latinos; los más débiles de la prueba de EE2 pesan el doble
     _pesos = {i: (2.0 if i in ('sv', 'no', 'pl', 'et', 'tr', 'sl') else 1.0) for i in alfabeto.IDIOMAS_LATINOS_EE1}
@@ -63,7 +70,22 @@ OBLIGATORIOS = set(alfabeto.ASCII[1:] + 'áéíóúüñÁÉÍÓÚÜÑ¿¡àèì�
 
 class Tipografias:
     def __init__(self):
-        indice = json.loads((RAIZ_TIP / ('indice-cjk.json' if alfabeto.FAMILIA == 'eo1' else 'indice.json')).read_text(encoding='utf-8'))      # EO1: solo fuentes que dibujan CJK (extra/indice-cjk.py)
+        indice = json.loads((RAIZ_TIP / ('indice-cjk-eo7.json' if alfabeto.MODO == 'eo7' else 'indice-cjk.json' if alfabeto.FAMILIA == 'eo1' else 'indice.json')).read_text(encoding='utf-8'))      # EO1: solo fuentes que dibujan CJK (extra/indice-cjk.py)
+        if alfabeto.CON_SIMBOLOS_V6:                  # las familias apartadas son solo del banco de medida
+            indice = [i for i in indice if simbolos.sirve(i['archivo'])]
+            for i in indice:                          # dibujos equivocados: esa fuente no sirve para ese signo
+                malos = simbolos.MALOS.get(i['archivo'])
+                if malos:
+                    i['ext'] = ''.join(c for c in i.get('ext', '') if c not in malos)
+                    i['malos'] = frozenset(malos)
+        if CORREGIDO:
+            ilegibles, sin_minusculas, versalitas = (set(simbolos.FUENTES_MALAS[k]) for k in ('ilegibles', 'sin_minusculas', 'versalitas'))
+            indice = [i for i in indice if i['archivo'] not in ilegibles]
+            for i in indice:
+                i['sin_minusculas'] = i['archivo'] in sin_minusculas
+                i['versalitas'] = i['archivo'] in versalitas
+        if alfabeto.CON_SIMBOLOS_V6:
+            simbolos.buscar_escasos(indice, OBLIGATORIOS)
         self.por_categoria = {c: [i for i in indice if i['categoria'] == c] for c in PESOS_CATEGORIA}
         self.categorias = list(PESOS_CATEGORIA)
         p = np.array([PESOS_CATEGORIA[c] for c in self.categorias])
@@ -72,6 +94,8 @@ class Tipografias:
 
     def elegir(self, rng):
         lista = self.por_categoria[self.categorias[rng.choice(len(self.categorias), p=self.p)]]
+        while not lista:
+            lista = self.por_categoria[self.categorias[rng.choice(len(self.categorias), p=self.p)]]
         return lista[int(rng.integers(len(lista)))]
 
     def fuente(self, entrada, tam, rng):
@@ -80,7 +104,8 @@ class Tipografias:
         if f is None:
             if len(self.cache) > 600:
                 self.cache.clear()
-            f = ImageFont.truetype(str(RAIZ_TIP / entrada['archivo']), tam)
+            origen = io.BytesIO(entrada['datos']) if 'datos' in entrada else str(RAIZ_TIP / entrada['archivo'])
+            f = ImageFont.truetype(origen, tam)
             self.cache[clave] = f
         if entrada['variable']:                       # peso al azar dentro del rango de la fuente variable
             try:
@@ -95,6 +120,12 @@ class Tipografias:
 
     def soporta(self, entrada, texto):
         """¿La fuente trae los signos poco comunes del texto (½, α, ≤, ł…)? Los obligatorios ya están verificados en el índice."""
+        if entrada.get('malos') and entrada['malos'] & set(texto):
+            return False
+        if entrada.get('sin_minusculas') and any(c.islower() for c in texto):      # dibuja «a» como «A»: la etiqueta diría minúscula
+            return False
+        if entrada.get('versalitas') and any(c.islower() for c in texto) and not any(c.isupper() for c in texto):
+            return False                                              # sin una mayúscula al lado no se nota que son versalitas
         extras = set(texto) - OBLIGATORIOS
         if not extras:
             return True
@@ -105,7 +136,7 @@ class Tipografias:
 
     def elegir_para(self, rng, texto):
         """Una fuente (al azar según el peso de su categoría) que sepa dibujar TODO el texto; None si no hay ninguna."""
-        if not (set(texto) - OBLIGATORIOS):
+        if not CORREGIDO and not (set(texto) - OBLIGATORIOS):
             return self.elegir(rng)
         for _ in range(60):
             entrada = self.elegir(rng)
@@ -119,6 +150,17 @@ class Tipografias:
 
 def _girar(a, grados):
     h, w = a.shape
+    if CORREGIDO:
+        # Una línea larga girada 2 o 3 grados perdía las puntas por arriba y por abajo (el 13 % de las dibujadas y el 7 % de las de PDF) y la
+        # etiqueta seguía completa. Se agrega papel arriba y abajo hasta que las puntas pierdan como mucho un quinto del alto.
+        sube = w / 2 * np.sin(np.radians(abs(grados)))
+        if sube > 0.7 * h:                                            # líneas larguísimas: menos giro en vez de una letra diminuta
+            grados, sube = grados * 0.7 * h / sube, 0.7 * h
+        falta = int(np.ceil(sube - 0.2 * h))
+        if falta > 0:
+            papel = int(np.median(np.concatenate([a[:2].ravel(), a[-2:].ravel(), a[:, :2].ravel(), a[:, -2:].ravel()])))
+            a = np.pad(a, ((falta, falta), (0, 0)), constant_values=papel)
+            h = a.shape[0]
     m = cv2.getRotationMatrix2D((w / 2, h / 2), grados, 1.0)
     return cv2.warpAffine(a, m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
@@ -240,7 +282,7 @@ def inyectar_simbolos(texto, rng):
     return ' '.join(palabras)
 
 
-# EE2 (2026-12-07): la s larga «ſ» de los libros antiguos. Se DIBUJA la ſ y la etiqueta sigue siendo «s» (EE1 leía la ſ como «f» en sueco,
+# EE2: la s larga «ſ» de los libros antiguos. Se DIBUJA la ſ y la etiqueta sigue siendo «s» (EE1 leía la ſ como «f» en sueco,
 # noruego, estonio y neerlandés). Regla de imprenta: ſ dentro de la palabra (seguida de otra letra), «s» redonda al final; nunca antes de f, b o k
 # ni después de f. LIBRARIUS_S_LARGA = parte de las líneas en que se aplica (0 = como antes).
 S_LARGA_PROB = float(os.environ.get('LIBRARIUS_S_LARGA', 0))
@@ -257,14 +299,57 @@ def con_s_larga(texto):
     return ''.join(letras)
 
 
+# Letra gótica sintética: parte de las líneas en alemán, dibujadas con fuentes góticas libres (OFL) y s larga. Completa
+# las líneas reales de preparar-lineas-fraktur.py.
+GOTICO_PROB = float(os.environ.get('LIBRARIUS_GOTICO', 0))
+# Idiomas que se dibujan en gótica. Phone E: sueco, danés, finés, estonio, letón y neerlandés, que también se imprimían así.
+GOTICO_IDIOMAS = os.environ.get('LIBRARIUS_GOTICO_IDIOMAS', 'de').split(',')
+FUENTES_GOTICAS = (('google-fonts/ofl/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf', 0.6), ('google-fonts/ofl/unifrakturcook/UnifrakturCook-Bold.ttf', 0.2),
+                   ('google-fonts/ofl/grenzegotisch/GrenzeGotisch[wght].ttf', 0.2))
+# Las ligaduras de la gótica (ch, ck, tz y las de la ſ) tienen forma propia en los libros. PIL sin raqm no aplica GSUB: sin esto se dibujaban
+# las letras sueltas y el lector entrenado perdía la «h» de «ch» en las páginas reales.
+LIGADURAS = (('ſch', ('longs_c_h',)), ('ch', ('c_h',)), ('ck', ('c_k', 'ck')), ('tz', ('t_z',)), ('ſſ', ('longs_longs',)), ('ſi', ('longs_i',)),
+             ('ſt', ('uniFB05',)), ('ſh', ('longs_h',)), ('ſl', ('longs_l',)))
+_goticas = {}
+
+
+def fuente_gotica(archivo):
+    """(entrada de fuente, reemplazos): la fuente en memoria con cada glifo de ligadura en un código de uso privado."""
+    if archivo not in _goticas:
+        from fontTools.ttLib import TTFont
+        t = TTFont(RAIZ_TIP / archivo)
+        glifos, nuevos, reemplazos = set(t.getGlyphOrder()), {}, []
+        for letras, nombres in LIGADURAS:
+            nombre = next((n for n in nombres if n in glifos), None)
+            if nombre:
+                codigo = 0xE000 + len(nuevos)
+                nuevos[codigo] = nombre
+                reemplazos.append((letras, chr(codigo)))
+        for tabla in t['cmap'].tables:
+            if tabla.isUnicode():
+                tabla.cmap.update(nuevos)
+        salida = io.BytesIO()
+        t.save(salida)
+        _goticas[archivo] = ({'archivo': archivo, 'variable': archivo.endswith('].ttf'), 'datos': salida.getvalue(),
+                              'signos': frozenset(chr(c) for c in t.getBestCmap()) - frozenset(simbolos.MALOS.get(archivo, '') if CORREGIDO else '')}, reemplazos)
+    return _goticas[archivo]
+
+
+def con_ligaduras(texto, reemplazos):
+    for letras, codigo in reemplazos:
+        texto = texto.replace(letras, codigo)
+    return texto
+
+
 FONDOS_PROB = float(os.environ.get('LIBRARIUS_FONDOS', 0))     # parte de las líneas con papel de color (0 = como E4: fondo claro y tinta oscura)
 
 
 P_OSCURO = float(os.environ.get('LIBRARIUS_OSCURO', 0.20))
-# E8 (2026-12-07, PENDIENTES 2.23 punto 2): parte de las líneas con la letra sobre un recorte de FOTO (a veces aclarada, como un afiche).
+# E8: parte de las líneas con la letra sobre un recorte de FOTO (a veces aclarada, como un afiche).
 # Fotos de objetos de Wikimedia Commons y Open Images (las de Custos, ya en los créditos de los modelos); las del Banco-libre quedan solo para medir.
 FOTOS_PROB = float(os.environ.get('LIBRARIUS_FOTOS', 0))
-DIR_FOTOS = Path(os.environ.get('LIBRARIUS_DIR_FOTOS', __import__('os').environ.get('FOTOS_OBJETOS', 'fotos-objetos')))
+DIR_FOTOS = Path(os.environ.get('LIBRARIUS_DIR_FOTOS', os.environ.get('FOTOS_OBJETOS', 'fotos-objetos')))
+LISTA_FOTOS = Path(os.environ.get('FOTOS_LISTA', 'fotos-lista.json'))
 _fotos = None
 
 
@@ -273,6 +358,9 @@ def fotos_fondo(rng, n=300, lado=640):
     global _fotos
     if _fotos is None:
         rutas = sorted(DIR_FOTOS.glob('*.jpg'))
+        if LISTA_FOTOS.exists():                                      # FOTOS_LISTA: nombres de las fotos que entran
+            permitidas = set(json.loads(LISTA_FOTOS.read_text(encoding='utf-8')))
+            rutas = [r for r in rutas if r.name in permitidas]
         elegidas = [rutas[i] for i in np.random.default_rng(int(rng.integers(1 << 30))).choice(len(rutas), size=min(n, len(rutas)), replace=False)]
         _fotos = []
         for r in elegidas:
@@ -310,7 +398,7 @@ RECORTE_PROB = float(os.environ.get('LIBRARIUS_RECORTE', 0))   # E7: parte de la
 def recorte_como_sitio(a, rng):
     """Recorta la línea de arriba a abajo como lo hace el lector del sitio: alrededor de la tinta, con un alto de 1,4 a 2,2 veces el de la
     tinta (Versus marca la banda de la línea y el lector toma 1,8 veces su alto). Así una línea TODA EN MAYÚSCULAS queda tan ajustada
-    como en una página real; con el alto completo de la fuente, el modelo confundía mayúsculas y minúsculas (una factura del usuario)."""
+    como en una página real; con el alto completo de la fuente, el modelo confundía mayúsculas y minúsculas (en una factura)."""
     borde = np.concatenate([a[:2].ravel(), a[-2:].ravel(), a[:, :2].ravel(), a[:, -2:].ravel()])
     fondo = int(np.median(borde))
     filas = np.flatnonzero((np.abs(a.astype(np.int16) - fondo) > 40).any(axis=1))
@@ -325,6 +413,26 @@ def recorte_como_sitio(a, rng):
         a = np.pad(a, ((pad_arriba, pad_abajo), (0, 0)), constant_values=fondo)
         arriba += pad_arriba
     return a[arriba:arriba + alto]     # parte de las líneas de color con fondo oscuro y letra clara (0,20 = como E5)
+
+
+# Ronda EO11p: los textos japoneses son literatura y casi no traen números (244 cifras de ancho completo en 9,5 millones de caracteres), y el lector escribía
+# «1» donde dice «１». Parte de las líneas japonesas que llevan una fecha, un artículo, una cantidad o una numeración, tres de cada cuatro en ancho completo. 0 = apagado; el banco no lo usa.
+CIFRAS_JA = 0.0 if simbolos.BANCO else float(os.environ.get('LIBRARIUS_CIFRAS_JA', 0))
+_ANCHAS = str.maketrans('0123456789,.%()', '０１２３４５６７８９，．％（）')
+
+
+def con_cifras_japonesas(texto, rng):
+    n = lambda a, b: str(int(rng.integers(a, b)))
+    formas = [lambda: f"{('明治', '大正', '昭和', '平成', '令和')[int(rng.integers(5))]}{n(1, 64)}年{n(1, 13)}月{n(1, 32)}日", lambda: f'{n(1900, 2030)}年', lambda: f'{n(1, 13)}月{n(1, 32)}日',
+              lambda: f'第{n(1, 200)}条', lambda: f'第{n(1, 100)}条第{n(1, 10)}項', lambda: f'({n(1, 30)})', lambda: f'{n(1, 1000)},{int(rng.integers(1000)):03d}円', lambda: f'{n(1, 500)}万円',
+              lambda: f'{n(1, 100)}.{n(0, 10)}%', lambda: f'{n(1, 400)}名', lambda: f'{n(1, 100)}歳', lambda: f'{n(1, 25)}時{n(0, 60)}分', lambda: f'{n(1, 40)}頁', lambda: f'{n(1, 30)} ']
+    for _ in range(int(rng.integers(1, 3))):
+        forma = formas[int(rng.integers(len(formas)))]()
+        if rng.random() < 0.75:
+            forma = forma.translate(_ANCHAS).replace(' ', '\u3000' if '\u3000' in alfabeto.CARACTER_A_INDICE else ' ')
+        k = int(rng.integers(len(texto) + 1)) if rng.random() < 0.7 else 0
+        texto = texto[:k] + forma + texto[k:]
+    return texto
 
 
 def _gris(rgb):
@@ -356,8 +464,9 @@ def colores_papel(rng):
 
 
 class Generador:
-    def __init__(self, pozo, tipografias=None):
+    def __init__(self, pozo, tipografias=None, cobertura=None, prob_cobertura=0.0):
         self.pozo = pozo
+        self.cobertura, self.prob_cobertura = cobertura, prob_cobertura      # cadenas de cobertura (generador/cobertura.py); solo en el entrenamiento, nunca en la validación
         self.tip = tipografias or Tipografias()
         self.fondos = FONDOS_PROB
         idiomas = [i for i in PESOS_IDIOMA if i in pozo.idiomas]
@@ -365,7 +474,10 @@ class Generador:
         self.idiomas, self.p_idioma = idiomas, p / p.sum()
 
     def texto(self, idioma, rng, largo):
-        """Como _texto_base; con EE2, en el 60 % de los casos reintenta hasta que la línea traiga una letra con signo elegida entre las del idioma."""
+        """Como _texto_base; con EE2, en el 60 % de los casos reintenta hasta que la línea traiga una letra con signo elegida entre las del idioma.
+        Con cobertura, una parte de las líneas son cadenas donde cada carácter y cada par se ven con el mismo peso."""
+        if self.cobertura is not None and self.prob_cobertura > 0 and self.cobertura.disponible(idioma) and rng.random() < self.prob_cobertura:
+            return self.cobertura.cadena(idioma, rng, largo)
         if not EN_EE2 or idioma not in ESPECIALES or rng.random() >= PROB_ESPECIAL:
             return self._texto_base(idioma, rng, largo)
         objetivo = ESPECIALES[idioma][int(rng.integers(len(ESPECIALES[idioma])))]
@@ -376,6 +488,10 @@ class Generador:
         return texto
 
     def _texto_base(self, idioma, rng, largo):
+        t = self._texto_pozo(idioma, rng, largo)
+        return con_cifras_japonesas(t, rng) if CIFRAS_JA and idioma == 'ja' and rng.random() < CIFRAS_JA else t
+
+    def _texto_pozo(self, idioma, rng, largo):
         """Una línea (o varias unidas) recortada en límite de palabra a un largo entre largo[0] y largo[1]."""
         minimo, maximo = largo
         texto = self.pozo.linea(idioma, rng)
@@ -395,6 +511,8 @@ class Generador:
     def _partes_versalitas(self, texto, f_grande, f_chica, inicial_grande):
         """Lista (carácter, fuente) para dibujar el texto en versalitas: letras en mayúscula pequeña, con la inicial grande si se pide."""
         partes, inicio_palabra = [], True
+        if CORREGIDO:                                                 # como Office: la mayúscula, grande; la minúscula, mayúscula pequeña
+            return [(ch.upper() if len(ch.upper()) == 1 else ch, f_chica if ch.islower() else f_grande) for ch in texto]
         for ch in texto:
             if ch == ' ':
                 inicio_palabra = True
@@ -405,15 +523,59 @@ class Generador:
             inicio_palabra = False
         return partes
 
-    def renderizar(self, texto, rng, versalitas=False, vecino=None):
-        entrada = self.tip.elegir_para(rng, texto)
+    def renderizar(self, texto, rng, versalitas=False, vecino=None, gotica=False, recorte=False):
+        # V6: una línea con símbolos se dibuja con una fuente que los traiga todos o, como en un documento real, con la del texto y otra
+        # de respaldo para los signos que le faltan
+        mezcla = alfabeto.CON_SIMBOLOS_V6 and bool(set(texto) & (simbolos.NUEVOS | simbolos.ESCASOS))
+        entrada = None if mezcla and rng.random() < 0.5 else self.tip.elegir_para(rng, texto)
+        if entrada is None and mezcla:
+            entrada = self.tip.elegir_para(rng, ''.join(c for c in texto if c not in simbolos.NUEVOS and c not in simbolos.ESCASOS))
+        else:
+            mezcla = False
+        if gotica:
+            u, acumulado = rng.random(), 0.0
+            for archivo, peso in FUENTES_GOTICAS:
+                acumulado += peso
+                if u <= acumulado:
+                    break
+            (entrada, reemplazos), mezcla = fuente_gotica(archivo), False
+            if CORREGIDO and not set(texto) <= entrada['signos']:       # la gótica no trae ese signo (½, €, α…): dibujaría el cuadro de «no existe»
+                return None
+            texto = con_ligaduras(texto, reemplazos)
         if entrada is None:
             return None
         tam = int(rng.integers(18, 72))
         f = self.tip.fuente(entrada, tam, rng)
         try:
             asc, desc = f.getmetrics()
-            if versalitas:
+            partes = None
+            if mezcla and not versalitas:
+                partes, usadas, juntos = [], {}, {}
+                if simbolos.RESPALDO_JUNTOS and rng.random() < simbolos.RESPALDO_JUNTOS:
+                    for ch in dict.fromkeys(texto):
+                        if (ch in simbolos.NUEVOS or ch in simbolos.ESCASOS) and ch not in juntos and not self.tip.soporta(entrada, ch):
+                            archivo = simbolos.respaldo(ch, rng)
+                            if archivo is not None:
+                                for x in {ch} | (simbolos.parecidos_de(ch, archivo) & set(texto)):
+                                    juntos.setdefault(x, archivo)
+                for ch in texto:
+                    fuente = f
+                    if ch in juntos:
+                        archivo = juntos[ch]
+                        fuente = usadas.get(archivo)
+                        if fuente is None:
+                            fuente = usadas[archivo] = self.tip.fuente({'archivo': archivo, 'variable': simbolos.RESPALDO_VARIADO and simbolos.es_variable(archivo)}, tam, rng)
+                    elif (ch in simbolos.NUEVOS or ch in simbolos.ESCASOS) and not self.tip.soporta(entrada, ch):
+                        archivo = simbolos.respaldo(ch, rng)
+                        if archivo is None:
+                            return None
+                        fuente = usadas.get(archivo)             # un solo grosor por línea: la fuente en caché es el mismo objeto
+                        if fuente is None:
+                            fuente = usadas[archivo] = self.tip.fuente({'archivo': archivo, 'variable': simbolos.RESPALDO_VARIADO and simbolos.es_variable(archivo)}, tam, rng)
+                    partes.append((ch, fuente))
+                ancho = int(sum(fuente.getlength(ch) for ch, fuente in partes))
+                izq = 0
+            elif versalitas:
                 chica = self.tip.fuente(entrada, max(8, int(tam * rng.uniform(0.74, 0.84))), rng)
                 partes = self._partes_versalitas(texto, f, chica, inicial_grande=rng.random() < 0.6)
                 ancho = int(sum(fuente.getlength(ch) for ch, fuente in partes))
@@ -434,7 +596,7 @@ class Generador:
         alto = asc + desc + pt + pb
         img = Image.new('L', (ancho + 2 * px, alto), fondo)
         dibujo = ImageDraw.Draw(img)
-        if versalitas:
+        if partes is not None:
             x, base = px, pt + asc
             for ch, fuente in partes:
                 dibujo.text((x, base), ch, font=fuente, fill=tinta, anchor='ls')
@@ -457,6 +619,8 @@ class Generador:
             filas = np.flatnonzero(tinta_px.any(axis=1))
             margen = int(rng.integers(0, 5))
             a = a[max(0, filas[0] - margen):filas[-1] + margen + 1]
+        if recorte:                                                   # antes de la foto: sobre una foto todo parece tinta y salía la foto con dos franjas
+            a = recorte_como_sitio(a, rng)
         if FOTOS_PROB > 0 and rng.random() < FOTOS_PROB:
             a = sobre_foto(a, fondo, tinta, rng)
         return a
@@ -467,13 +631,19 @@ class Generador:
         intentos = 0
         while len(imagenes) < n and intentos < n * 20:
             intentos += 1
-            idioma = self.idiomas[rng.choice(len(self.idiomas), p=self.p_idioma)]
+            goticos = [i for i in GOTICO_IDIOMAS if i in self.idiomas]
+            gotica = extras and GOTICO_PROB > 0 and bool(goticos) and rng.random() < GOTICO_PROB
+            idioma = (goticos[0] if len(goticos) == 1 else goticos[int(rng.integers(len(goticos)))]) if gotica else self.idiomas[rng.choice(len(self.idiomas), p=self.p_idioma)]
             texto = self.texto(idioma, rng, largo)
             versalitas = False
-            if extras:
+            if extras and not gotica and alfabeto.CON_SIMBOLOS_V6 and rng.random() < simbolos.PROB:
+                texto = simbolos.linea(lambda: self.pozo.linea(idioma, rng), rng)
+            elif extras and not gotica:
                 u = rng.random()
                 if u < 0.04:                                          # versalitas: la etiqueta es en mayúsculas
-                    versalitas, texto = True, texto.upper()
+                    versalitas = True
+                    if not CORREGIDO or not any(c.isupper() for c in texto):      # corregido: «Confucius» en versalitas se lee «Confucius»
+                        texto = texto.upper()
                 elif u < 0.14:                                        # todo en mayúsculas
                     texto = texto.upper()
                 elif u < 0.24:                                        # con griegas, matemáticas o apellidos raros
@@ -485,12 +655,20 @@ class Generador:
             if vecino is not None:
                 vecino = alfabeto.limpiar_linea(vecino)
             dibujo = texto
-            if S_LARGA_PROB > 0 and extras and not versalitas and rng.random() < S_LARGA_PROB:
+            if CORREGIDO:
+                texto = texto.replace('ſ', 's')                       # los textos que ya traen ſ (portugués antiguo): se dibuja y se lee «s», como en todo lo demás
+            if gotica or (S_LARGA_PROB > 0 and extras and not versalitas and rng.random() < S_LARGA_PROB):
                 dibujo = con_s_larga(texto)                           # se dibuja la ſ; la etiqueta queda con «s»
-            a = self.renderizar(dibujo, rng, versalitas=versalitas, vecino=vecino)
+            if gotica:
+                vecino = None
+            recorte = CORREGIDO and RECORTE_PROB > 0 and rng.random() < RECORTE_PROB
+            a = self.renderizar(dibujo, rng, versalitas=versalitas, vecino=vecino, gotica=gotica, recorte=recorte)
+            if a is None and gotica and CORREGIDO:                    # se cambia el texto (sin signos raros) y sigue siendo gótica: no baja su parte
+                texto = (alfabeto.limpiar_linea(self._texto_base(idioma, rng, largo)) or '').replace('ſ', 's')
+                a = self.renderizar(con_s_larga(texto), rng, gotica=True, recorte=recorte) if texto and len(texto) <= 160 else None
             if a is None:
                 continue
-            if RECORTE_PROB > 0 and rng.random() < RECORTE_PROB:
+            if not CORREGIDO and RECORTE_PROB > 0 and rng.random() < RECORTE_PROB:
                 a = recorte_como_sitio(a, rng)
             if degradar_imagen:
                 a = degradar(a, rng)

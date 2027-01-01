@@ -5,12 +5,13 @@ Lee todos los manifiestos de <LIBRARIUS_DATOS> (solo estado ok y archivos .txt) 
 Particiones: entrenamiento y validacion. **El banco no se toca** (es para medir, nunca para entrenar).
 
 - Texto con saltos de línea duros (Gutenberg): cada renglón es una línea de página.
-- Texto en párrafos largos (Wikipedia, Wikisource): se parte a un ancho al azar de 25 a 110 caracteres.
+- Texto en párrafos largos: se parte a un ancho al azar de 25 a 110 caracteres.
 - Se descartan renglones con signos fuera del alfabeto (alfabeto.py), con poca letra, o que parecen índices/tablas de puntos.
 - Tope por idioma y partición, con muestreo al azar fijo (semilla), para no dejar que un idioma grande se coma al resto.
 
 Uso: py preparar-lineas.py [--tope-entrenamiento 2000000] [--tope-validacion 30000]
 """
+import os
 import argparse
 import json
 import random
@@ -23,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import alfabeto  # noqa: E402
 from licencias import aceptable_texto  # noqa: E402
 
-DESTINO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos'))
+DESTINO = Path(os.environ.get('LIBRARIUS_DATOS', 'datos'))
 IDIOMAS = alfabeto.IDIOMAS                       # con LIBRARIUS_ALFABETO=ee1 y --solo-nuevos, solo los idiomas nuevos de EE1
 PARTICIONES = ('entrenamiento', 'validacion')
 
@@ -41,7 +42,7 @@ def registros(destino):
 def buena(linea, azar):
     letras = sum(c.isalpha() for c in linea)
     digitos = sum(c.isdigit() for c in linea)
-    if '....' in linea or '____' in linea:
+    if '....' in linea or '____' in linea or 'gutenberg' in linea.lower():      # avisos y marca de Project Gutenberg
         return False
     if letras >= 0.5 * len(linea):
         return True
@@ -65,6 +66,7 @@ def main():
     p.add_argument('--semilla', type=int, default=20261112)
     p.add_argument('--solo-nuevos', action='store_true', help='EE1: preparar solo los idiomas nuevos (no se tocan los pozos de los 6 de E4); exige LIBRARIUS_ALFABETO=ee1')
     p.add_argument('--idiomas', default='', help='lista separada por comas: prepara solo esos idiomas (p. ej. los cirílicos con LIBRARIUS_ALFABETO=ec1)')
+    p.add_argument('--salida', default='lineas', help='carpeta de salida dentro del destino')
     a = p.parse_args()
     if a.solo_nuevos and not alfabeto.EN_EE1:
         sys.exit('--solo-nuevos exige LIBRARIUS_ALFABETO=ee1')
@@ -103,7 +105,7 @@ def main():
         tope = a.tope_entrenamiento if particion == 'entrenamiento' else a.tope_validacion
         if len(lista) > tope:
             lista = azar.sample(lista, tope)
-        salida = a.destino / 'lineas' / particion / f'{idioma}.txt'
+        salida = a.destino / a.salida / particion / f'{idioma}.txt'
         salida.parent.mkdir(parents=True, exist_ok=True)
         salida.write_text('\n'.join(lista) + '\n', encoding='utf-8', newline='\n')
         malas = descartadas[(particion, idioma)]

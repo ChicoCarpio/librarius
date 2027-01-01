@@ -38,12 +38,14 @@ class Librarius(nn.Module):
 
 
 CONFIG_PHONE = {'canales': (24, 48, 96, 96, 144, 144), 'final': 192, 'ocultas': 160}
+# Red mediana: la misma forma que Phone (24 px, una BiLSTM) con los canales de la red grande E3 y más unidades ocultas.
+CONFIG_MEDIA = {'canales': (32, 64, 128, 128, 192, 192), 'final': 256, 'ocultas': 224}
 
 
 class LibrariusPhone(nn.Module):
     """Librarius Phone (E4): la misma idea con ~2,5 veces menos cálculo para el celular. Entrada (B, 1, 24, W); salida (B, T, N_CLASES) con T = W // 4.
     Alto de 24 px (en vez de 32), la mitad o menos de canales en la CNN y UNA sola capa BiLSTM.
-    EO1 (2026-11-14): `alto` puede ser 32 o 48 (múltiplo de 8): la CNN deja alto/8 filas antes de la convolución final, que las junta (kernel (alto/8, 1))."""
+    EO1: `alto` puede ser 32 o 48 (múltiplo de 8): la CNN deja alto/8 filas antes de la convolución final, que las junta (kernel (alto/8, 1))."""
     alto = 24
 
     def __init__(self, n_clases=N_CLASES, canales=CONFIG_PHONE['canales'], final=CONFIG_PHONE['final'], ocultas=CONFIG_PHONE['ocultas'], alto=24):
@@ -70,6 +72,7 @@ class LibrariusPhone(nn.Module):
 
 
 def crear_modelo(arquitectura='base', n_clases=N_CLASES, alto=24):
+    if arquitectura == 'media': return LibrariusPhone(n_clases=n_clases, alto=alto, **CONFIG_MEDIA)
     return LibrariusPhone(n_clases=n_clases, alto=alto) if arquitectura == 'phone' else Librarius(n_clases=n_clases)
 
 
@@ -80,7 +83,9 @@ def cargar_modelo(ruta, dispositivo='cpu'):
     punto = torch.load(ruta, map_location='cpu')
     n_clases = punto['modelo']['salida.weight'].shape[0]
     ocultas = punto['modelo']['salida.weight'].shape[1] // 2
-    if punto.get('arquitectura') == 'phone':
+    if punto.get('arquitectura') == 'media':
+        modelo = LibrariusPhone(n_clases=n_clases, alto=punto.get('alto', 24), **CONFIG_MEDIA)
+    elif punto.get('arquitectura') == 'phone':
         modelo = LibrariusPhone(n_clases=n_clases, alto=punto.get('alto', 24))
     else:
         modelo = Librarius(ocultas=ocultas, n_clases=n_clases)

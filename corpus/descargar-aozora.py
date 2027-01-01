@@ -1,5 +1,5 @@
 r"""Aozora Bunko (japonés): obras de dominio público para dibujar líneas de entrenamiento de Librarius O (japonés).
-Criterio (revisión legal 2026-12-10 y decisión del titular): obra sin derechos en Aozora (作品著作権フラグ = なし) Y todas las personas listadas
+Criterio: obra sin derechos en Aozora (作品著作権フラグ = なし) Y todas las personas listadas
 (autores y traductores) fallecidas hasta 1955 (1956-1967 no). Se limpian las anotaciones de Aozora (ruby, notas ［＃…］, encabezado y pie).
 Uso: py descargar-aozora.py [--max 1500]"""
 import argparse, csv, io, json, random, re, sys, time, zipfile

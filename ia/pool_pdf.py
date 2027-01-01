@@ -3,11 +3,12 @@
 PoolPDF('entrenamiento').muestra(rng, largo_centro) -> (recorte uint8 en escala de grises, texto)
 Las líneas se eligen con un largo de texto parecido al pedido, para que el lote no necesite mucho relleno de ancho.
 """
+import os
 from pathlib import Path
 
 import numpy as np
 
-DESTINO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos') + '/lineas-pdf')
+DESTINO = Path(os.environ.get('LIBRARIUS_LINEAS_PDF', os.environ.get('LIBRARIUS_DATOS', 'datos') + '/lineas-pdf'))
 ANCHO_CUBETA = 6      # caracteres
 
 

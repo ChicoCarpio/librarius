@@ -1,8 +1,8 @@
-"""Índice de tipografías para EO1: qué fuentes de <LIBRARIUS_DATOS>\\tipografias\\google-fonts dibujan los caracteres del chino simplificado, del
-japonés y del coreano (los de ia/alfabeto_eo1.txt). Escribe tipografias/indice-cjk.json con el mismo formato que indice.json más `idiomas`
-(en cuáles cubre al menos el 85 % de los caracteres propios; cada línea se vuelve a comprobar signo por signo al dibujarla) y `ext` (los signos de EO1 que dibuja).
+"""Índice de tipografías para los idiomas orientales: qué fuentes de <LIBRARIUS_DATOS>\\tipografias\\google-fonts dibujan los caracteres del chino simplificado, del
+japonés y del coreano (los de ia/alfabeto_eo5.txt). Escribe tipografias/indice-cjk.json con el mismo formato que indice.json más `idiomas`
+(en cuáles cubre al menos el 85 % de los caracteres propios; cada línea se vuelve a comprobar signo por signo al dibujarla) y `ext` (los signos del alfabeto que dibuja).
 
-Uso (desde ia/):  LIBRARIUS_ALFABETO=eo2 py extra/indice-cjk.py   (eo2 desde 2026-12-07; copia del de EO1: tipografias/indice-cjk-antes-eo2.json)
+Uso (desde ia/):  LIBRARIUS_ALFABETO=eo6 py extra/indice-cjk.py   (para eo7, después extra/indice-cjk-eo7.py)
 """
 import glob
 import json
@@ -30,7 +30,7 @@ def codifica(c, codec):
 
 def main():
     if alfabeto.FAMILIA != 'eo1':
-        sys.exit('hay que correr con LIBRARIUS_ALFABETO=eo1 o eo2 (eo2 agrega al `ext` los signos de E7 que trae cada fuente)')
+        sys.exit('hay que correr con un alfabeto oriental (LIBRARIUS_ALFABETO=eo6)')
     nuevos = [c for c in alfabeto.ALFABETO if c not in set(alfabeto.ALFABETO_E4)]
     hanzi = [c for c in nuevos if 0x4E00 <= ord(c) <= 0x9FFF]
     conjuntos = {

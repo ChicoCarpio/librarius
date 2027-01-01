@@ -11,6 +11,7 @@ Uso:  py entrenar.py --nombre E1 --pasos 60000
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,7 @@ import alfabeto  # noqa: E402
 import lineas  # noqa: E402
 import pozos  # noqa: E402
 from pool_pdf import PoolPDF  # noqa: E402
+from cobertura import Cobertura  # noqa: E402
 from modelo import crear_modelo, parametros  # noqa: E402
 import metadatos_modelo  # noqa: E402
 
@@ -67,21 +69,23 @@ def linea_real(pool, rng, centro, degradar_imagen):
     return a, texto
 
 
-DESTINO_GOTICO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos') + '/lineas-gotico')    # líneas reales en letra gótica (preparar-lineas-gotico.py)
+DESTINO_GOTICO = Path(os.environ.get('LIBRARIUS_LINEAS_GOTICO', os.environ.get('LIBRARIUS_DATOS', 'datos') + '/lineas-fraktur'))    # líneas reales en letra gótica (preparar-lineas-fraktur.py)
 
 
-DESTINO_RU_ANTIGUO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos') + '/extra/pozo-ru-antiguo')    # líneas reales de ruso antiguo (extra/alinear-paginas.py + armar-pozo-ru-antiguo.py)
+DESTINO_RU_ANTIGUO = Path(os.environ.get('LIBRARIUS_RU_ANTIGUO') or os.environ.get('LIBRARIUS_DATOS', 'datos') + '/extra/pozo-ru-antiguo')    # líneas reales de ruso antiguo (extra/alinear-paginas.py y extra/armar-pozo-ru-antiguo.py)
 
 
 class LotesInfinitos(IterableDataset):
-    def __init__(self, lote, semilla, mezcla_pdf=0.0, mezcla_gotico=0.0, mezcla_ru_antiguo=0.0):
+    def __init__(self, lote, semilla, mezcla_pdf=0.0, mezcla_gotico=0.0, mezcla_ru_antiguo=0.0, mezcla_cobertura=0.0, alfa_cobertura=0.8):
+        self.mezcla_cobertura, self.alfa_cobertura = mezcla_cobertura, alfa_cobertura
         self.lote, self.semilla, self.mezcla_pdf, self.mezcla_gotico = lote, semilla, mezcla_pdf, mezcla_gotico
         self.mezcla_ru_antiguo = mezcla_ru_antiguo
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
         rng = np.random.default_rng([self.semilla, info.id if info else 0])
-        generador = lineas.Generador(pozos.Pozo('entrenamiento'))
+        cobertura = Cobertura(alfa=self.alfa_cobertura) if self.mezcla_cobertura > 0 else None
+        generador = lineas.Generador(pozos.Pozo('entrenamiento'), cobertura=cobertura, prob_cobertura=self.mezcla_cobertura)
         pool = PoolPDF('entrenamiento') if self.mezcla_pdf > 0 else None
         pool_g = PoolPDF('entrenamiento', DESTINO_GOTICO) if self.mezcla_gotico > 0 else None
         pool_ru = PoolPDF('entrenamiento', DESTINO_RU_ANTIGUO) if self.mezcla_ru_antiguo > 0 else None
@@ -143,6 +147,26 @@ def preparar_validacion(por_idioma=100, lineas_pdf=600):
             imagenes, textos, _ = generador_val.lote(por_idioma, rng, largo=(int(15 * ESCALA_LARGO), int(70 * ESCALA_LARGO)), degradar_imagen=degradar, extras=extras)
             conjunto[idioma] = (imagenes, textos)
         conjuntos[nombre] = conjunto
+    if alfabeto.CON_SIMBOLOS_V6:                       # 'v6': líneas con los símbolos nuevos (frases y reglas, con otros libros)
+        rng = np.random.default_rng(781)
+        conjunto = {}
+        for idioma in pozos.IDIOMAS:
+            pozo = pozos.Pozo('validacion', idiomas=(idioma,))
+            if not pozo.idiomas:
+                continue
+            g = lineas.Generador(pozo)
+            imagenes, textos = [], []
+            while len(imagenes) < 60:
+                t = alfabeto.limpiar_linea(lineas.simbolos.linea(lambda: pozo.linea(idioma, rng), rng))
+                a = g.renderizar(t, rng) if t and len(t) <= 100 else None
+                if a is None or a.shape[0] < 4:
+                    continue
+                a = lineas.a_alto_fijo(lineas.degradar(a, rng))
+                if a.shape[1] <= lineas.ANCHO_MAX:
+                    imagenes.append(a)
+                    textos.append(t)
+            conjunto[idioma] = (imagenes, textos)
+        conjuntos['v6'] = conjunto
     pool = PoolPDF('validacion')
     if not CJK and pool.disponible and len(pool):          # EO1 no usa las líneas reales latinas (otra altura y otro alfabeto)
         for nombre, degradar in (('pdf_limpio', False), ('pdf_sucio', True)):
@@ -165,7 +189,7 @@ def preparar_validacion(por_idioma=100, lineas_pdf=600):
                     imagenes.append(r[0])
                     textos.append(r[1])
             conjuntos[nombre] = {'gotico': (imagenes, textos)}
-    pool_ru = PoolPDF('validacion', DESTINO_RU_ANTIGUO) if alfabeto.FAMILIA in ('ec1', 'dee') else None      # solo con alfabeto cirílico
+    pool_ru = PoolPDF('validacion', DESTINO_RU_ANTIGUO) if alfabeto.FAMILIA in ('ec1', 'dee') and not alfabeto.CON_SIMBOLOS_V6 else None      # solo con alfabeto cirílico
     if pool_ru is not None and pool_ru.disponible and len(pool_ru):
         for nombre, degradar in (('ruant_limpio', False), ('ruant_sucio', True)):
             rng = np.random.default_rng(780)
@@ -201,6 +225,23 @@ def evaluar(modelo, conjunto, dispositivo):
     return errores_total / max(1, letras_total), resultado
 
 
+def pesos_por_letra(viejos, alfabeto_viejo, propios):
+    """Pesos para arrancar con otro alfabeto: cada letra hereda la salida de ESA letra en el modelo de origen (y el vacío, la suya); las que el origen no
+    conoce empiezan al azar."""
+    if list(alfabeto_viejo) == list(alfabeto.ALFABETO):
+        return viejos
+    fila = {c: i + 1 for i, c in enumerate(alfabeto_viejo)}
+    comunes = [(i + 1, fila[c]) for i, c in enumerate(alfabeto.ALFABETO) if c in fila]
+    a_donde, de_donde = [0] + [x for x, _ in comunes], [0] + [y for _, y in comunes]
+    pesos = dict(viejos)
+    for nombre in ('salida.weight', 'salida.bias'):
+        nuevo = propios[nombre].clone()
+        nuevo[a_donde] = viejos[nombre][de_donde].to(nuevo.device)
+        pesos[nombre] = nuevo
+    print(f'salida: {len(comunes)} letras heredadas de {len(alfabeto_viejo)}; {len(alfabeto.ALFABETO) - len(comunes)} nuevas al azar', flush=True)
+    return pesos
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--nombre', default='E1')
@@ -212,13 +253,17 @@ def main():
     p.add_argument('--reanudar', action='store_true')
     p.add_argument('--semilla', type=int, default=1234)
     p.add_argument('--mezcla-pdf', type=float, default=0.0, help='parte de cada lote con líneas reales de PDF (0 = como E1)')
-    p.add_argument('--arquitectura', choices=('base', 'phone'), default='base', help='base = E1 a E3 (32 px); phone = E4 (24 px, ~2,5 veces menos cálculo; hay que correr con LIBRARIUS_ALTO=24)')
-    p.add_argument('--mezcla-gotico', type=float, default=0.0, help='parte de cada lote con líneas reales en letra gótica (GT4HistOCR)')
+    p.add_argument('--arquitectura', choices=('base', 'phone', 'media'), default='base', help='media = prueba de capacidad (24 px, canales de E3, una BiLSTM de 224); base = E1 a E3 (32 px); phone = E4 (24 px, ~2,5 veces menos cálculo; hay que correr con LIBRARIUS_ALTO=24)')
+    p.add_argument('--mezcla-gotico', type=float, default=0.0, help='parte de cada lote con líneas reales en letra gótica (OCR-D-GT-VD-SBB)')
+    p.add_argument('--mezcla-cobertura', type=float, default=0.0, help='parte de las líneas de texto que son cadenas de cobertura (cada carácter y cada par con el mismo peso); hace falta extra/armar-cobertura.py')
+    p.add_argument('--alfa-cobertura', type=float, default=0.8, help='0 = peso igual para todos; 1 = peso inverso a la frecuencia')
     p.add_argument('--mezcla-ru-antiguo', type=float, default=0.0, help='parte de cada lote con líneas reales de ruso anterior a 1918 (nevmenandr; pozo-ru-antiguo)')
     p.add_argument('--inicio', default='', help='partir de los pesos de otro entrenamiento (p. ej. E2); el optimizador y el programa empiezan de cero')
     p.add_argument('--precision', choices=('bf16', 'fp32'), default='bf16',
                    help='bf16 = como E1 a EO1; fp32 = fp32 con TF32: en la RTX 3500 Ada del satélite el bf16 es 2,4 veces más lento (7,4 contra 18,2 pasos/s con lotes hechos)')
     a = p.parse_args()
+    if a.mezcla_ru_antiguo > 0 and alfabeto.CON_SIMBOLOS_V6 and not (os.environ.get('LIBRARIUS_RU_ANTIGUO') and (DESTINO_RU_ANTIGUO / 'obras.json').exists()):
+        raise SystemExit('ruso antiguo: falta LIBRARIUS_RU_ANTIGUO con la carpeta del pozo y su obras.json')
     if a.precision == 'fp32':
         torch.backends.cudnn.allow_tf32 = True
         torch.backends.cuda.matmul.allow_tf32 = True
@@ -226,20 +271,16 @@ def main():
     salida = AQUI / 'entrenamientos' / a.nombre
     salida.mkdir(parents=True, exist_ok=True)
     dispositivo = torch.device('cuda')
+    if os.environ.get('LIBRARIUS_TOPE_VRAM'):      # con 8.596 clases la caché de PyTorch llena los 12 GB, Windows pasa a la RAM y va 4 veces más lento; con tope, la libera. No cambia el cálculo
+        torch.cuda.set_per_process_memory_fraction(float(os.environ['LIBRARIUS_TOPE_VRAM']))
     modelo = crear_modelo(a.arquitectura, alto=lineas.ALTO).to(dispositivo)
     assert modelo.alto == lineas.ALTO, f'la arquitectura {a.arquitectura} usa alto {modelo.alto}: correr con LIBRARIUS_ALTO={modelo.alto} (ahora {lineas.ALTO})'
     optimizador = torch.optim.AdamW(modelo.parameters(), lr=a.lr, weight_decay=1e-2)
     programa = torch.optim.lr_scheduler.OneCycleLR(optimizador, max_lr=a.lr, total_steps=a.pasos, pct_start=0.05)
     paso, mejor = 0, 1e9
     if a.inicio:
-        pesos = torch.load(AQUI / 'entrenamientos' / a.inicio / 'mejor.pt', map_location=dispositivo)['modelo']
-        propios = modelo.state_dict()
-        for nombre in ('salida.weight', 'salida.bias'):      # EE1 tiene más clases: las primeras (las de E4) se copian y las nuevas empiezan al azar
-            if nombre in pesos and pesos[nombre].shape != propios[nombre].shape:
-                viejo, nuevo = pesos[nombre], propios[nombre].clone()
-                nuevo[:viejo.shape[0]] = viejo
-                pesos[nombre] = nuevo
-                print(f'{nombre}: {viejo.shape[0]} -> {nuevo.shape[0]} clases (las {viejo.shape[0]} primeras vienen de {a.inicio})', flush=True)
+        origen = torch.load(AQUI / 'entrenamientos' / a.inicio / 'mejor.pt', map_location=dispositivo)
+        pesos = pesos_por_letra(origen['modelo'], origen['alfabeto'], modelo.state_dict())
         modelo.load_state_dict(pesos)
         print(f'Pesos iniciales de {a.inicio}', flush=True)
     if a.reanudar and (salida / 'ultimo.pt').exists():
@@ -252,7 +293,7 @@ def main():
     print(f'{parametros(modelo):,} parámetros, {alfabeto.N_CLASES} clases; {a.pasos} pasos de {a.lote} líneas; mezcla de PDF reales {a.mezcla_pdf:.0%}', flush=True)
 
     validacion = preparar_validacion()
-    cargador = DataLoader(LotesInfinitos(a.lote, a.semilla + paso, a.mezcla_pdf, a.mezcla_gotico, a.mezcla_ru_antiguo), batch_size=None, num_workers=a.procesos,
+    cargador = DataLoader(LotesInfinitos(a.lote, a.semilla + paso, a.mezcla_pdf, a.mezcla_gotico, a.mezcla_ru_antiguo, a.mezcla_cobertura, a.alfa_cobertura), batch_size=None, num_workers=a.procesos,
                           prefetch_factor=6, persistent_workers=True, pin_memory=True)
     modelo.train()
     t0, perdida_media, n_media = time.time(), 0.0, 0
@@ -287,6 +328,8 @@ def main():
             registro.write(json.dumps({'paso': paso, 'cer': cer, 'por_idioma': por_idioma, 'hora': time.strftime('%Y-%m-%d %H:%M:%S')}) + '\n')
             registro.flush()
             claves = ('sucio',) if alfabeto.FAMILIA == 'eo1' else ('sucio', 'ruant_sucio') if alfabeto.FAMILIA == 'ec1' else ('sucio', 'pdf_sucio', 'gotico_sucio', 'ruant_sucio')      # EC1 no lee los PDF ni las góticas (son de idiomas latinos)
+            if alfabeto.CON_SIMBOLOS_V6:
+                claves += ('v6',)
             criterio = float(np.mean([cer[k] for k in claves if k in cer]))      # el mejor punto: promedio de dibujadas sucias, PDF reales sucios, góticas sucias y ruso antiguo sucio
             punto = {'modelo': modelo.state_dict(), 'optimizador': optimizador.state_dict(),
                      'programa': programa.state_dict(), 'paso': paso, 'mejor': mejor, 'alfabeto': alfabeto.ALFABETO, 'arquitectura': a.arquitectura, 'alto': lineas.ALTO,

@@ -9,6 +9,7 @@ Con LIBRARIUS_ALFABETO=ee1 el campo `ext` incluye también las letras nuevas y e
 Escribe <tipografias>/indice.json: [{archivo, familia, categoria, licencia, estilo}].
 Uso: py tipografias.py
 """
+import os
 import json
 import re
 import sys
@@ -20,7 +21,7 @@ from fontTools.ttLib import TTFont
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import alfabeto  # noqa: E402
 
-RAIZ = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos') + '/tipografias')
+RAIZ = Path(os.environ.get('LIBRARIUS_DATOS', 'datos') + '/tipografias')
 # Signos que toda tipografía usada tiene que poder dibujar (los de los 6 idiomas; el resto del alfabeto es opcional).
 OBLIGATORIOS = set(
     alfabeto.ASCII[1:] + 'áéíóúüñÁÉÍÓÚÜÑ¿¡àèìòùÀÈÌÒÙâêîôûãõçÇäëïöÄËÏÖß«»“”‘’–—…')
@@ -39,7 +40,7 @@ def metadatos(carpeta):
 
 # Signos que no todas las fuentes traen: la UNIÓN de todos los alfabetos latinos y cirílicos (E4, EE1, cirílico y E7), así el índice sirve
 # para cualquier modelo y regenerarlo no le quita a uno lo que necesita otro (EO1 usa su propio indice-cjk).
-_TODOS = alfabeto.ALFABETO_E4 + alfabeto.LATIN_EE1 + alfabeto.CIRILICO + alfabeto.SIGNOS_E7 + alfabeto.ALFABETO
+_TODOS = alfabeto.ALFABETO_E4 + alfabeto.LATIN_EE1 + alfabeto.CIRILICO + alfabeto.SIGNOS_E7 + alfabeto.SIGNOS_V6 + alfabeto.ALFABETO
 EXTRAS = [c for c in dict.fromkeys(_TODOS) if c not in OBLIGATORIOS]
 
 

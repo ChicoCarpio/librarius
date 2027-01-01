@@ -19,10 +19,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-DESTINO_POR_DEFECTO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos'))  # elegida por el usuario, 2026-11-12
+DESTINO_POR_DEFECTO = Path(__import__('os').environ.get('LIBRARIUS_DATOS', 'datos'))
 IDIOMAS = ('es', 'en', 'fr', 'de', 'it', 'pt')
 
-# Agente genérico: sin datos del usuario (regla de privacidad).
+# Agente genérico.
 # Lista de certificados raíz de certifi (con la verificación ACTIVADA). El almacén de Windows no trae algunas autoridades
 # hasta que un navegador las descarga y Python falla con «self-signed certificate in certificate chain» (visto en hal.science).
 try:
